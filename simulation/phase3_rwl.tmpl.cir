@@ -1,0 +1,89 @@
+* phase3_rwl.tmpl.cir : capacitive RWL boost (binary-weighted bank) + 8T read, 31 leakers on RBL
+* Filled in by run_phase3.py. Do not run directly.
+* Read starts when the precharge switch releases at the boost time, so delay is measured from the boost.
+.lib "@LIBPATH@" @CORNER@
+.temp @TEMP@
+.options reltol=1e-4 gmin=1e-14
+
+.param L=0.15
+.param Ncol=128 Cg=0.3e-15 Cwr=8e-15 Cur=2.5e-15
+.param Ncell=32 Cpc=0.36e-15 Cw=5e-15
+.func ramp(t,t0,tr) {min(max((t-t0)/tr,0),1)}
+
+.subckt cell6t Q QB WL BL BLB vdd vss Wpd=0.84 Wax=0.55 Wpu=0.42
+XM1 Q  QB vss vss sky130_fd_pr__nfet_01v8 w={Wpd} l={L}
+XM2 QB Q  vss vss sky130_fd_pr__nfet_01v8 w={Wpd} l={L}
+XM3 Q  QB vdd vdd sky130_fd_pr__pfet_01v8 w={Wpu} l={L}
+XM4 QB Q  vdd vdd sky130_fd_pr__pfet_01v8 w={Wpu} l={L}
+XM5 BL  WL Q  vss sky130_fd_pr__nfet_01v8 w={Wax} l={L}
+XM6 BLB WL QB vss sky130_fd_pr__nfet_01v8 w={Wax} l={L}
+.ends
+
+.subckt rstack QB RWL RBL vss mult=1 Wr=0.42
+XR1 n1  QB  vss vss sky130_fd_pr__nfet_01v8_lvt w={Wr} l={L} m={mult}
+XR2 RBL RWL n1  vss sky130_fd_pr__nfet_01v8_lvt w={Wr} l={L} m={mult}
+.ends
+
+Vdd  vdd 0 DC @VDD@
+Er   vddr 0 vdd 0 1
+Ebk  vddb 0 vdd 0 1
+Vb0  b0 0 DC 0
+Vb1  b1 0 DC 0
+Vb2  b2 0 DC 0
+
+* RWL: load, pull-up (turned off before the boost so the line floats), pull-down
+Crwl rwl 0 {Ncol*Cg+Cwr}
+Bgn  gn 0 V = v(vdd)*(1-ramp(time,@TUP@,1n))
+Bgp  gp 0 V = v(vdd)*(1-ramp(time,@TUP@,1n)+ramp(time,@TOFF@,1n))
+XDP  rwl gp vddr vddr sky130_fd_pr__pfet_01v8 w=20 l={L}
+XDN  rwl gn 0 0 sky130_fd_pr__nfet_01v8 w=2 l={L}
+
+* boost bank 1x, 2x, 4x: bottom plates swing 0 -> VDD at boost time
+Cb0 rwl bq0 {1*Cur}
+Cb1 rwl bq1 {2*Cur}
+Cb2 rwl bq2 {4*Cur}
+Bin0 in0 0 V = v(vdd)*(1-v(b0)*(ramp(time,@TB@,1n)-ramp(time,@TREL@,1n)))
+Bin1 in1 0 V = v(vdd)*(1-v(b1)*(ramp(time,@TB@,1n)-ramp(time,@TREL@,1n)))
+Bin2 in2 0 V = v(vdd)*(1-v(b2)*(ramp(time,@TB@,1n)-ramp(time,@TREL@,1n)))
+XPi0 bq0 in0 vddb vddb sky130_fd_pr__pfet_01v8 w=4 l={L}
+XNi0 bq0 in0 0 0 sky130_fd_pr__nfet_01v8_lvt w=2 l={L}
+XPi1 bq1 in1 vddb vddb sky130_fd_pr__pfet_01v8 w=8 l={L}
+XNi1 bq1 in1 0 0 sky130_fd_pr__nfet_01v8_lvt w=4 l={L}
+XPi2 bq2 in2 vddb vddb sky130_fd_pr__pfet_01v8 w=16 l={L}
+XNi2 bq2 in2 0 0 sky130_fd_pr__nfet_01v8_lvt w=8 l={L}
+
+* 8T read: selected cell stores Q=0, QB=1; 31 leakers (QB=1, RWL low) on the same RBL
+Bbl8 bl8 0 V = v(vdd)
+XC8  q8 qb8 0 bl8 bl8 vddr 0 cell6t Wpd=0.42 Wax=0.42 Wpu=0.42
+.nodeset v(q8)=0 v(qb8)=@VDD@
+XRS  qb8 rwl rbl 0 rstack mult=1
+XRL  vddr 0 rbl 0 rstack m={Ncell-1}
+Cbl  rbl 0 {Ncell*Cpc+Cw}
+Vpre pre 0 PWL(0 1 @TB@ 1 @TBP@ 0)
+Sp   vddr rbl pre 0 swm
+.model swm sw vt=0.5 vh=0.1 ron=10 roff=1e12
+
+.control
+foreach i2 0 1
+foreach i1 0 1
+foreach i0 0 1
+  alter Vb0 = $i0
+  alter Vb1 = $i1
+  alter Vb2 = $i2
+  let code = 4*$i2 + 2*$i1 + $i0
+  tran 0.5n @TSTOP@
+  meas tran rwl_pre find v(rwl) at=@TBM1@
+  meas tran rwl_pk max v(rwl) from=@TB@ to=@TREL@
+  meas tran tread trig v(pre) val=0.5 fall=1 targ v(rbl) val=@THR@ fall=1
+  let pw = -ebk#branch*v(vddb)
+  meas tran eb integ pw from=@TOFF@ to=@TREL@
+  let dvr = 1000*(rwl_pk - @VDD@)
+  echo RES1 vdd=@VDD@ code=$&code rwl_pre=$&rwl_pre
+  echo RES2 vdd=@VDD@ code=$&code dv_mv=$&dvr
+  echo RES3 vdd=@VDD@ code=$&code tread=$&tread
+  echo RES4 vdd=@VDD@ code=$&code eb=$&eb
+end
+end
+end
+.endc
+.end

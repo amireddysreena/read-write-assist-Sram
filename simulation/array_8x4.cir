@@ -1,0 +1,494 @@
+* array 8x4: full-row NBL write, then boosted reads
+.lib "PATH_TO/sky130.lib.spice" tt
+.temp 27
+.options reltol=1e-4 gmin=1e-14
+.param L=0.15
+.func ramp(t,t0,tr) {min(max((t-t0)/tr,0),1)}
+.subckt rstack QB RWL RBL vss mult=1 Wr=0.42
+XR1 n1  QB  vss vss sky130_fd_pr__nfet_01v8_lvt w={Wr} l={L} m={mult}
+XR2 RBL RWL n1  vss sky130_fd_pr__nfet_01v8_lvt w={Wr} l={L} m={mult}
+.ends
+.subckt cell8t wbl wblb wwl rwl rbl vs
+XM1 q  qb 0  0  sky130_fd_pr__nfet_01v8 w=0.42 l={L}
+XM2 qb q  0  0  sky130_fd_pr__nfet_01v8 w=0.42 l={L}
+XM3 q  qb vs vs sky130_fd_pr__pfet_01v8 w=0.42 l=0.30
+XM4 qb q  vs vs sky130_fd_pr__pfet_01v8 w=0.42 l=0.30
+XM5 wbl  wwl q  0 sky130_fd_pr__nfet_01v8 w=0.42 l={L}
+XM6 wblb wwl qb 0 sky130_fd_pr__nfet_01v8 w=0.42 l={L}
+XRS qb rwl rbl 0 rstack
+.ends
+Vdd vdd 0 DC 0.6
+Es  vs 0 vdd 0 1
+.model swm sw vt=0.5 vh=0.1 ron=10 roff=1e12
+
+Vhold hold 0 DC 1
+Vpw prew 0 PWL(0 1 5n 1 5.1n 0)
+Bwen wen 0 V = v(vdd)*(ramp(time,10n,1n)-ramp(time,100.0n,1n))
+Vpr prer 0 PWL(0 1 525.0n 1 525.1n 0 1155.0n 0 1155.1n 1 1410.0n 1 1410.1n 0)
+Xc_0_0 wbl0 wblb0 wwl0 rwl0 rbl0 vs cell8t
+.nodeset v(xc_0_0.q)=0.00 v(xc_0_0.qb)=0.60
+Xc_0_1 wbl1 wblb1 wwl0 rwl0 rbl1 vs cell8t
+.nodeset v(xc_0_1.q)=0.60 v(xc_0_1.qb)=0.00
+Xc_0_2 wbl2 wblb2 wwl0 rwl0 rbl2 vs cell8t
+.nodeset v(xc_0_2.q)=0.00 v(xc_0_2.qb)=0.60
+Xc_0_3 wbl3 wblb3 wwl0 rwl0 rbl3 vs cell8t
+.nodeset v(xc_0_3.q)=0.60 v(xc_0_3.qb)=0.00
+Xc_1_0 wbl0 wblb0 wwl1 rwl1 rbl0 vs cell8t
+.nodeset v(xc_1_0.q)=0.60 v(xc_1_0.qb)=0.00
+Xc_1_1 wbl1 wblb1 wwl1 rwl1 rbl1 vs cell8t
+.nodeset v(xc_1_1.q)=0.00 v(xc_1_1.qb)=0.60
+Xc_1_2 wbl2 wblb2 wwl1 rwl1 rbl2 vs cell8t
+.nodeset v(xc_1_2.q)=0.60 v(xc_1_2.qb)=0.00
+Xc_1_3 wbl3 wblb3 wwl1 rwl1 rbl3 vs cell8t
+.nodeset v(xc_1_3.q)=0.00 v(xc_1_3.qb)=0.60
+Xc_2_0 wbl0 wblb0 wwl2 rwl2 rbl0 vs cell8t
+.nodeset v(xc_2_0.q)=0.00 v(xc_2_0.qb)=0.60
+Xc_2_1 wbl1 wblb1 wwl2 rwl2 rbl1 vs cell8t
+.nodeset v(xc_2_1.q)=0.60 v(xc_2_1.qb)=0.00
+Xc_2_2 wbl2 wblb2 wwl2 rwl2 rbl2 vs cell8t
+.nodeset v(xc_2_2.q)=0.00 v(xc_2_2.qb)=0.60
+Xc_2_3 wbl3 wblb3 wwl2 rwl2 rbl3 vs cell8t
+.nodeset v(xc_2_3.q)=0.60 v(xc_2_3.qb)=0.00
+Xc_3_0 wbl0 wblb0 wwl3 rwl3 rbl0 vs cell8t
+.nodeset v(xc_3_0.q)=0.60 v(xc_3_0.qb)=0.00
+Xc_3_1 wbl1 wblb1 wwl3 rwl3 rbl1 vs cell8t
+.nodeset v(xc_3_1.q)=0.00 v(xc_3_1.qb)=0.60
+Xc_3_2 wbl2 wblb2 wwl3 rwl3 rbl2 vs cell8t
+.nodeset v(xc_3_2.q)=0.60 v(xc_3_2.qb)=0.00
+Xc_3_3 wbl3 wblb3 wwl3 rwl3 rbl3 vs cell8t
+.nodeset v(xc_3_3.q)=0.00 v(xc_3_3.qb)=0.60
+Xc_4_0 wbl0 wblb0 wwl4 rwl4 rbl0 vs cell8t
+.nodeset v(xc_4_0.q)=0.00 v(xc_4_0.qb)=0.60
+Xc_4_1 wbl1 wblb1 wwl4 rwl4 rbl1 vs cell8t
+.nodeset v(xc_4_1.q)=0.60 v(xc_4_1.qb)=0.00
+Xc_4_2 wbl2 wblb2 wwl4 rwl4 rbl2 vs cell8t
+.nodeset v(xc_4_2.q)=0.00 v(xc_4_2.qb)=0.60
+Xc_4_3 wbl3 wblb3 wwl4 rwl4 rbl3 vs cell8t
+.nodeset v(xc_4_3.q)=0.60 v(xc_4_3.qb)=0.00
+Xc_5_0 wbl0 wblb0 wwl5 rwl5 rbl0 vs cell8t
+.nodeset v(xc_5_0.q)=0.60 v(xc_5_0.qb)=0.00
+Xc_5_1 wbl1 wblb1 wwl5 rwl5 rbl1 vs cell8t
+.nodeset v(xc_5_1.q)=0.60 v(xc_5_1.qb)=0.00
+Xc_5_2 wbl2 wblb2 wwl5 rwl5 rbl2 vs cell8t
+.nodeset v(xc_5_2.q)=0.00 v(xc_5_2.qb)=0.60
+Xc_5_3 wbl3 wblb3 wwl5 rwl5 rbl3 vs cell8t
+.nodeset v(xc_5_3.q)=0.00 v(xc_5_3.qb)=0.60
+Xc_6_0 wbl0 wblb0 wwl6 rwl6 rbl0 vs cell8t
+.nodeset v(xc_6_0.q)=0.00 v(xc_6_0.qb)=0.60
+Xc_6_1 wbl1 wblb1 wwl6 rwl6 rbl1 vs cell8t
+.nodeset v(xc_6_1.q)=0.60 v(xc_6_1.qb)=0.00
+Xc_6_2 wbl2 wblb2 wwl6 rwl6 rbl2 vs cell8t
+.nodeset v(xc_6_2.q)=0.00 v(xc_6_2.qb)=0.60
+Xc_6_3 wbl3 wblb3 wwl6 rwl6 rbl3 vs cell8t
+.nodeset v(xc_6_3.q)=0.60 v(xc_6_3.qb)=0.00
+Xc_7_0 wbl0 wblb0 wwl7 rwl7 rbl0 vs cell8t
+.nodeset v(xc_7_0.q)=0.60 v(xc_7_0.qb)=0.00
+Xc_7_1 wbl1 wblb1 wwl7 rwl7 rbl1 vs cell8t
+.nodeset v(xc_7_1.q)=0.00 v(xc_7_1.qb)=0.60
+Xc_7_2 wbl2 wblb2 wwl7 rwl7 rbl2 vs cell8t
+.nodeset v(xc_7_2.q)=0.60 v(xc_7_2.qb)=0.00
+Xc_7_3 wbl3 wblb3 wwl7 rwl7 rbl3 vs cell8t
+.nodeset v(xc_7_3.q)=0.00 v(xc_7_3.qb)=0.60
+Crwl0 rwl0 0 4.5200e-14
+XDP0 rwl0 gp0 vs vs sky130_fd_pr__pfet_01v8 w=20 l={L}
+XDR0 rwl0 gn0 0 0 sky130_fd_pr__nfet_01v8 w=2 l={L}
+Vwwl0 wwl0 0 DC 0
+Vgn0 gn0 0 DC 0.6
+Vgp0 gp0 0 DC 0.6
+Cb0_0 rwl0 bq0_0 2.5000e-15
+Vir0_0 ir0_0 0 DC 0.6
+XPr0_0 bq0_0 ir0_0 vs vs sky130_fd_pr__pfet_01v8 w=4 l={L}
+XNr0_0 bq0_0 ir0_0 0 0 sky130_fd_pr__nfet_01v8_lvt w=2 l={L}
+Cb0_1 rwl0 bq0_1 5.0000e-15
+Vir0_1 ir0_1 0 DC 0.6
+XPr0_1 bq0_1 ir0_1 vs vs sky130_fd_pr__pfet_01v8 w=8 l={L}
+XNr0_1 bq0_1 ir0_1 0 0 sky130_fd_pr__nfet_01v8_lvt w=4 l={L}
+Cb0_2 rwl0 bq0_2 1.0000e-14
+Vir0_2 ir0_2 0 DC 0.6
+XPr0_2 bq0_2 ir0_2 vs vs sky130_fd_pr__pfet_01v8 w=16 l={L}
+XNr0_2 bq0_2 ir0_2 0 0 sky130_fd_pr__nfet_01v8_lvt w=8 l={L}
+Crwl1 rwl1 0 4.5200e-14
+XDP1 rwl1 gp1 vs vs sky130_fd_pr__pfet_01v8 w=20 l={L}
+XDR1 rwl1 gn1 0 0 sky130_fd_pr__nfet_01v8 w=2 l={L}
+Vwwl1 wwl1 0 DC 0
+Vgn1 gn1 0 DC 0.6
+Vgp1 gp1 0 DC 0.6
+Cb1_0 rwl1 bq1_0 2.5000e-15
+Vir1_0 ir1_0 0 DC 0.6
+XPr1_0 bq1_0 ir1_0 vs vs sky130_fd_pr__pfet_01v8 w=4 l={L}
+XNr1_0 bq1_0 ir1_0 0 0 sky130_fd_pr__nfet_01v8_lvt w=2 l={L}
+Cb1_1 rwl1 bq1_1 5.0000e-15
+Vir1_1 ir1_1 0 DC 0.6
+XPr1_1 bq1_1 ir1_1 vs vs sky130_fd_pr__pfet_01v8 w=8 l={L}
+XNr1_1 bq1_1 ir1_1 0 0 sky130_fd_pr__nfet_01v8_lvt w=4 l={L}
+Cb1_2 rwl1 bq1_2 1.0000e-14
+Vir1_2 ir1_2 0 DC 0.6
+XPr1_2 bq1_2 ir1_2 vs vs sky130_fd_pr__pfet_01v8 w=16 l={L}
+XNr1_2 bq1_2 ir1_2 0 0 sky130_fd_pr__nfet_01v8_lvt w=8 l={L}
+Crwl2 rwl2 0 4.5200e-14
+XDP2 rwl2 gp2 vs vs sky130_fd_pr__pfet_01v8 w=20 l={L}
+XDR2 rwl2 gn2 0 0 sky130_fd_pr__nfet_01v8 w=2 l={L}
+Vwwl2 wwl2 0 DC 0
+Vgn2 gn2 0 DC 0.6
+Vgp2 gp2 0 DC 0.6
+Cb2_0 rwl2 bq2_0 2.5000e-15
+Vir2_0 ir2_0 0 DC 0.6
+XPr2_0 bq2_0 ir2_0 vs vs sky130_fd_pr__pfet_01v8 w=4 l={L}
+XNr2_0 bq2_0 ir2_0 0 0 sky130_fd_pr__nfet_01v8_lvt w=2 l={L}
+Cb2_1 rwl2 bq2_1 5.0000e-15
+Vir2_1 ir2_1 0 DC 0.6
+XPr2_1 bq2_1 ir2_1 vs vs sky130_fd_pr__pfet_01v8 w=8 l={L}
+XNr2_1 bq2_1 ir2_1 0 0 sky130_fd_pr__nfet_01v8_lvt w=4 l={L}
+Cb2_2 rwl2 bq2_2 1.0000e-14
+Vir2_2 ir2_2 0 DC 0.6
+XPr2_2 bq2_2 ir2_2 vs vs sky130_fd_pr__pfet_01v8 w=16 l={L}
+XNr2_2 bq2_2 ir2_2 0 0 sky130_fd_pr__nfet_01v8_lvt w=8 l={L}
+Crwl3 rwl3 0 4.5200e-14
+XDP3 rwl3 gp3 vs vs sky130_fd_pr__pfet_01v8 w=20 l={L}
+XDR3 rwl3 gn3 0 0 sky130_fd_pr__nfet_01v8 w=2 l={L}
+Bwwl3 wwl3 0 V = v(vdd)*(ramp(time,20n,1n)-ramp(time,270.0n,1n))
+Bgn3 gn3 0 V = v(vdd)*(1-ramp(time,370.0n,1n)+ramp(time,1135.0n,1n))
+Bgp3 gp3 0 V = v(vdd)*(1-ramp(time,370.0n,1n)+ramp(time,520.0n,1n))
+Cb3_0 rwl3 bq3_0 2.5000e-15
+Bir3_0 ir3_0 0 V = v(vdd)*(1-(ramp(time,525.0n,1n)-ramp(time,1125.0n,1n)))
+XPr3_0 bq3_0 ir3_0 vs vs sky130_fd_pr__pfet_01v8 w=4 l={L}
+XNr3_0 bq3_0 ir3_0 0 0 sky130_fd_pr__nfet_01v8_lvt w=2 l={L}
+Cb3_1 rwl3 bq3_1 5.0000e-15
+Vir3_1 ir3_1 0 DC 0.6
+XPr3_1 bq3_1 ir3_1 vs vs sky130_fd_pr__pfet_01v8 w=8 l={L}
+XNr3_1 bq3_1 ir3_1 0 0 sky130_fd_pr__nfet_01v8_lvt w=4 l={L}
+Cb3_2 rwl3 bq3_2 1.0000e-14
+Bir3_2 ir3_2 0 V = v(vdd)*(1-(ramp(time,525.0n,1n)-ramp(time,1125.0n,1n)))
+XPr3_2 bq3_2 ir3_2 vs vs sky130_fd_pr__pfet_01v8 w=16 l={L}
+XNr3_2 bq3_2 ir3_2 0 0 sky130_fd_pr__nfet_01v8_lvt w=8 l={L}
+Crwl4 rwl4 0 4.5200e-14
+XDP4 rwl4 gp4 vs vs sky130_fd_pr__pfet_01v8 w=20 l={L}
+XDR4 rwl4 gn4 0 0 sky130_fd_pr__nfet_01v8 w=2 l={L}
+Vwwl4 wwl4 0 DC 0
+Vgn4 gn4 0 DC 0.6
+Vgp4 gp4 0 DC 0.6
+Cb4_0 rwl4 bq4_0 2.5000e-15
+Vir4_0 ir4_0 0 DC 0.6
+XPr4_0 bq4_0 ir4_0 vs vs sky130_fd_pr__pfet_01v8 w=4 l={L}
+XNr4_0 bq4_0 ir4_0 0 0 sky130_fd_pr__nfet_01v8_lvt w=2 l={L}
+Cb4_1 rwl4 bq4_1 5.0000e-15
+Vir4_1 ir4_1 0 DC 0.6
+XPr4_1 bq4_1 ir4_1 vs vs sky130_fd_pr__pfet_01v8 w=8 l={L}
+XNr4_1 bq4_1 ir4_1 0 0 sky130_fd_pr__nfet_01v8_lvt w=4 l={L}
+Cb4_2 rwl4 bq4_2 1.0000e-14
+Vir4_2 ir4_2 0 DC 0.6
+XPr4_2 bq4_2 ir4_2 vs vs sky130_fd_pr__pfet_01v8 w=16 l={L}
+XNr4_2 bq4_2 ir4_2 0 0 sky130_fd_pr__nfet_01v8_lvt w=8 l={L}
+Crwl5 rwl5 0 4.5200e-14
+XDP5 rwl5 gp5 vs vs sky130_fd_pr__pfet_01v8 w=20 l={L}
+XDR5 rwl5 gn5 0 0 sky130_fd_pr__nfet_01v8 w=2 l={L}
+Vwwl5 wwl5 0 DC 0
+Bgn5 gn5 0 V = v(vdd)*(1-ramp(time,1255.0n,1n)+ramp(time,2020.0n,1n))
+Bgp5 gp5 0 V = v(vdd)*(1-ramp(time,1255.0n,1n)+ramp(time,1405.0n,1n))
+Cb5_0 rwl5 bq5_0 2.5000e-15
+Bir5_0 ir5_0 0 V = v(vdd)*(1-(ramp(time,1410.0n,1n)-ramp(time,2010.0n,1n)))
+XPr5_0 bq5_0 ir5_0 vs vs sky130_fd_pr__pfet_01v8 w=4 l={L}
+XNr5_0 bq5_0 ir5_0 0 0 sky130_fd_pr__nfet_01v8_lvt w=2 l={L}
+Cb5_1 rwl5 bq5_1 5.0000e-15
+Vir5_1 ir5_1 0 DC 0.6
+XPr5_1 bq5_1 ir5_1 vs vs sky130_fd_pr__pfet_01v8 w=8 l={L}
+XNr5_1 bq5_1 ir5_1 0 0 sky130_fd_pr__nfet_01v8_lvt w=4 l={L}
+Cb5_2 rwl5 bq5_2 1.0000e-14
+Bir5_2 ir5_2 0 V = v(vdd)*(1-(ramp(time,1410.0n,1n)-ramp(time,2010.0n,1n)))
+XPr5_2 bq5_2 ir5_2 vs vs sky130_fd_pr__pfet_01v8 w=16 l={L}
+XNr5_2 bq5_2 ir5_2 0 0 sky130_fd_pr__nfet_01v8_lvt w=8 l={L}
+Crwl6 rwl6 0 4.5200e-14
+XDP6 rwl6 gp6 vs vs sky130_fd_pr__pfet_01v8 w=20 l={L}
+XDR6 rwl6 gn6 0 0 sky130_fd_pr__nfet_01v8 w=2 l={L}
+Vwwl6 wwl6 0 DC 0
+Vgn6 gn6 0 DC 0.6
+Vgp6 gp6 0 DC 0.6
+Cb6_0 rwl6 bq6_0 2.5000e-15
+Vir6_0 ir6_0 0 DC 0.6
+XPr6_0 bq6_0 ir6_0 vs vs sky130_fd_pr__pfet_01v8 w=4 l={L}
+XNr6_0 bq6_0 ir6_0 0 0 sky130_fd_pr__nfet_01v8_lvt w=2 l={L}
+Cb6_1 rwl6 bq6_1 5.0000e-15
+Vir6_1 ir6_1 0 DC 0.6
+XPr6_1 bq6_1 ir6_1 vs vs sky130_fd_pr__pfet_01v8 w=8 l={L}
+XNr6_1 bq6_1 ir6_1 0 0 sky130_fd_pr__nfet_01v8_lvt w=4 l={L}
+Cb6_2 rwl6 bq6_2 1.0000e-14
+Vir6_2 ir6_2 0 DC 0.6
+XPr6_2 bq6_2 ir6_2 vs vs sky130_fd_pr__pfet_01v8 w=16 l={L}
+XNr6_2 bq6_2 ir6_2 0 0 sky130_fd_pr__nfet_01v8_lvt w=8 l={L}
+Crwl7 rwl7 0 4.5200e-14
+XDP7 rwl7 gp7 vs vs sky130_fd_pr__pfet_01v8 w=20 l={L}
+XDR7 rwl7 gn7 0 0 sky130_fd_pr__nfet_01v8 w=2 l={L}
+Vwwl7 wwl7 0 DC 0
+Vgn7 gn7 0 DC 0.6
+Vgp7 gp7 0 DC 0.6
+Cb7_0 rwl7 bq7_0 2.5000e-15
+Vir7_0 ir7_0 0 DC 0.6
+XPr7_0 bq7_0 ir7_0 vs vs sky130_fd_pr__pfet_01v8 w=4 l={L}
+XNr7_0 bq7_0 ir7_0 0 0 sky130_fd_pr__nfet_01v8_lvt w=2 l={L}
+Cb7_1 rwl7 bq7_1 5.0000e-15
+Vir7_1 ir7_1 0 DC 0.6
+XPr7_1 bq7_1 ir7_1 vs vs sky130_fd_pr__pfet_01v8 w=8 l={L}
+XNr7_1 bq7_1 ir7_1 0 0 sky130_fd_pr__nfet_01v8_lvt w=4 l={L}
+Cb7_2 rwl7 bq7_2 1.0000e-14
+Vir7_2 ir7_2 0 DC 0.6
+XPr7_2 bq7_2 ir7_2 vs vs sky130_fd_pr__pfet_01v8 w=16 l={L}
+XNr7_2 bq7_2 ir7_2 0 0 sky130_fd_pr__nfet_01v8_lvt w=8 l={L}
+Cwbl0 wbl0 0 4.6000e-14
+Cwblb0 wblb0 0 4.6000e-14
+Sh0 vs wblb0 hold 0 swm
+Sp0 vs wbl0 prew 0 swm
+XDN0 wbl0 wen 0 0 sky130_fd_pr__nfet_01v8_lvt w=10 l={L}
+Cc0_0 wbl0 bp0_0 6.0000e-15
+Bin0_0 in0_0 0 V = v(vdd)*1*(ramp(time,110.0n,1n)-ramp(time,260.0n,1n))
+XPi0_0 bp0_0 in0_0 vs vs sky130_fd_pr__pfet_01v8 w=4 l={L}
+XNi0_0 bp0_0 in0_0 0 0 sky130_fd_pr__nfet_01v8_lvt w=2 l={L}
+Cc0_1 wbl0 bp0_1 1.2000e-14
+Bin0_1 in0_1 0 V = v(vdd)*0*(ramp(time,110.0n,1n)-ramp(time,260.0n,1n))
+XPi0_1 bp0_1 in0_1 vs vs sky130_fd_pr__pfet_01v8 w=8 l={L}
+XNi0_1 bp0_1 in0_1 0 0 sky130_fd_pr__nfet_01v8_lvt w=4 l={L}
+Cc0_2 wbl0 bp0_2 2.4000e-14
+Bin0_2 in0_2 0 V = v(vdd)*1*(ramp(time,110.0n,1n)-ramp(time,260.0n,1n))
+XPi0_2 bp0_2 in0_2 vs vs sky130_fd_pr__pfet_01v8 w=16 l={L}
+XNi0_2 bp0_2 in0_2 0 0 sky130_fd_pr__nfet_01v8_lvt w=8 l={L}
+Cbl0 rbl0 0 1.6520e-14
+Sr0 vs rbl0 prer 0 swm
+XRL0 vs 0 rbl0 0 rstack m=24
+Cwbl1 wbl1 0 4.6000e-14
+Cwblb1 wblb1 0 4.6000e-14
+Sh1 vs wbl1 hold 0 swm
+Sp1 vs wblb1 prew 0 swm
+XDN1 wblb1 wen 0 0 sky130_fd_pr__nfet_01v8_lvt w=10 l={L}
+Cc1_0 wblb1 bp1_0 6.0000e-15
+Bin1_0 in1_0 0 V = v(vdd)*1*(ramp(time,110.0n,1n)-ramp(time,260.0n,1n))
+XPi1_0 bp1_0 in1_0 vs vs sky130_fd_pr__pfet_01v8 w=4 l={L}
+XNi1_0 bp1_0 in1_0 0 0 sky130_fd_pr__nfet_01v8_lvt w=2 l={L}
+Cc1_1 wblb1 bp1_1 1.2000e-14
+Bin1_1 in1_1 0 V = v(vdd)*0*(ramp(time,110.0n,1n)-ramp(time,260.0n,1n))
+XPi1_1 bp1_1 in1_1 vs vs sky130_fd_pr__pfet_01v8 w=8 l={L}
+XNi1_1 bp1_1 in1_1 0 0 sky130_fd_pr__nfet_01v8_lvt w=4 l={L}
+Cc1_2 wblb1 bp1_2 2.4000e-14
+Bin1_2 in1_2 0 V = v(vdd)*1*(ramp(time,110.0n,1n)-ramp(time,260.0n,1n))
+XPi1_2 bp1_2 in1_2 vs vs sky130_fd_pr__pfet_01v8 w=16 l={L}
+XNi1_2 bp1_2 in1_2 0 0 sky130_fd_pr__nfet_01v8_lvt w=8 l={L}
+Cbl1 rbl1 0 1.6520e-14
+Sr1 vs rbl1 prer 0 swm
+XRL1 vs 0 rbl1 0 rstack m=24
+Cwbl2 wbl2 0 4.6000e-14
+Cwblb2 wblb2 0 4.6000e-14
+Sh2 vs wblb2 hold 0 swm
+Sp2 vs wbl2 prew 0 swm
+XDN2 wbl2 wen 0 0 sky130_fd_pr__nfet_01v8_lvt w=10 l={L}
+Cc2_0 wbl2 bp2_0 6.0000e-15
+Bin2_0 in2_0 0 V = v(vdd)*1*(ramp(time,110.0n,1n)-ramp(time,260.0n,1n))
+XPi2_0 bp2_0 in2_0 vs vs sky130_fd_pr__pfet_01v8 w=4 l={L}
+XNi2_0 bp2_0 in2_0 0 0 sky130_fd_pr__nfet_01v8_lvt w=2 l={L}
+Cc2_1 wbl2 bp2_1 1.2000e-14
+Bin2_1 in2_1 0 V = v(vdd)*0*(ramp(time,110.0n,1n)-ramp(time,260.0n,1n))
+XPi2_1 bp2_1 in2_1 vs vs sky130_fd_pr__pfet_01v8 w=8 l={L}
+XNi2_1 bp2_1 in2_1 0 0 sky130_fd_pr__nfet_01v8_lvt w=4 l={L}
+Cc2_2 wbl2 bp2_2 2.4000e-14
+Bin2_2 in2_2 0 V = v(vdd)*1*(ramp(time,110.0n,1n)-ramp(time,260.0n,1n))
+XPi2_2 bp2_2 in2_2 vs vs sky130_fd_pr__pfet_01v8 w=16 l={L}
+XNi2_2 bp2_2 in2_2 0 0 sky130_fd_pr__nfet_01v8_lvt w=8 l={L}
+Cbl2 rbl2 0 1.6520e-14
+Sr2 vs rbl2 prer 0 swm
+XRL2 vs 0 rbl2 0 rstack m=24
+Cwbl3 wbl3 0 4.6000e-14
+Cwblb3 wblb3 0 4.6000e-14
+Sh3 vs wbl3 hold 0 swm
+Sp3 vs wblb3 prew 0 swm
+XDN3 wblb3 wen 0 0 sky130_fd_pr__nfet_01v8_lvt w=10 l={L}
+Cc3_0 wblb3 bp3_0 6.0000e-15
+Bin3_0 in3_0 0 V = v(vdd)*1*(ramp(time,110.0n,1n)-ramp(time,260.0n,1n))
+XPi3_0 bp3_0 in3_0 vs vs sky130_fd_pr__pfet_01v8 w=4 l={L}
+XNi3_0 bp3_0 in3_0 0 0 sky130_fd_pr__nfet_01v8_lvt w=2 l={L}
+Cc3_1 wblb3 bp3_1 1.2000e-14
+Bin3_1 in3_1 0 V = v(vdd)*0*(ramp(time,110.0n,1n)-ramp(time,260.0n,1n))
+XPi3_1 bp3_1 in3_1 vs vs sky130_fd_pr__pfet_01v8 w=8 l={L}
+XNi3_1 bp3_1 in3_1 0 0 sky130_fd_pr__nfet_01v8_lvt w=4 l={L}
+Cc3_2 wblb3 bp3_2 2.4000e-14
+Bin3_2 in3_2 0 V = v(vdd)*1*(ramp(time,110.0n,1n)-ramp(time,260.0n,1n))
+XPi3_2 bp3_2 in3_2 vs vs sky130_fd_pr__pfet_01v8 w=16 l={L}
+XNi3_2 bp3_2 in3_2 0 0 sky130_fd_pr__nfet_01v8_lvt w=8 l={L}
+Cbl3 rbl3 0 1.6520e-14
+Sr3 vs rbl3 prer 0 swm
+XRL3 vs 0 rbl3 0 rstack m=24
+.control
+tran 0.5n 2030.0n
+meas tran qf_0_0 find v(xc_0_0.q) at=2029.0n
+meas tran dq_0_0 max v(xc_0_0.q) from=1n to=2030.0n
+meas tran qf_0_1 find v(xc_0_1.q) at=2029.0n
+meas tran dq_0_1 min v(xc_0_1.q) from=1n to=2030.0n
+meas tran qf_0_2 find v(xc_0_2.q) at=2029.0n
+meas tran dq_0_2 max v(xc_0_2.q) from=1n to=2030.0n
+meas tran qf_0_3 find v(xc_0_3.q) at=2029.0n
+meas tran dq_0_3 min v(xc_0_3.q) from=1n to=2030.0n
+meas tran qf_1_0 find v(xc_1_0.q) at=2029.0n
+meas tran dq_1_0 min v(xc_1_0.q) from=1n to=2030.0n
+meas tran qf_1_1 find v(xc_1_1.q) at=2029.0n
+meas tran dq_1_1 max v(xc_1_1.q) from=1n to=2030.0n
+meas tran qf_1_2 find v(xc_1_2.q) at=2029.0n
+meas tran dq_1_2 min v(xc_1_2.q) from=1n to=2030.0n
+meas tran qf_1_3 find v(xc_1_3.q) at=2029.0n
+meas tran dq_1_3 max v(xc_1_3.q) from=1n to=2030.0n
+meas tran qf_2_0 find v(xc_2_0.q) at=2029.0n
+meas tran dq_2_0 max v(xc_2_0.q) from=1n to=2030.0n
+meas tran qf_2_1 find v(xc_2_1.q) at=2029.0n
+meas tran dq_2_1 min v(xc_2_1.q) from=1n to=2030.0n
+meas tran qf_2_2 find v(xc_2_2.q) at=2029.0n
+meas tran dq_2_2 max v(xc_2_2.q) from=1n to=2030.0n
+meas tran qf_2_3 find v(xc_2_3.q) at=2029.0n
+meas tran dq_2_3 min v(xc_2_3.q) from=1n to=2030.0n
+meas tran qf_3_0 find v(xc_3_0.q) at=2029.0n
+meas tran qw_3_0 find v(xc_3_0.q) at=369.0n
+meas tran qf_3_1 find v(xc_3_1.q) at=2029.0n
+meas tran qw_3_1 find v(xc_3_1.q) at=369.0n
+meas tran qf_3_2 find v(xc_3_2.q) at=2029.0n
+meas tran qw_3_2 find v(xc_3_2.q) at=369.0n
+meas tran qf_3_3 find v(xc_3_3.q) at=2029.0n
+meas tran qw_3_3 find v(xc_3_3.q) at=369.0n
+meas tran qf_4_0 find v(xc_4_0.q) at=2029.0n
+meas tran dq_4_0 max v(xc_4_0.q) from=1n to=2030.0n
+meas tran qf_4_1 find v(xc_4_1.q) at=2029.0n
+meas tran dq_4_1 min v(xc_4_1.q) from=1n to=2030.0n
+meas tran qf_4_2 find v(xc_4_2.q) at=2029.0n
+meas tran dq_4_2 max v(xc_4_2.q) from=1n to=2030.0n
+meas tran qf_4_3 find v(xc_4_3.q) at=2029.0n
+meas tran dq_4_3 min v(xc_4_3.q) from=1n to=2030.0n
+meas tran qf_5_0 find v(xc_5_0.q) at=2029.0n
+meas tran dq_5_0 min v(xc_5_0.q) from=1n to=2030.0n
+meas tran qf_5_1 find v(xc_5_1.q) at=2029.0n
+meas tran dq_5_1 min v(xc_5_1.q) from=1n to=2030.0n
+meas tran qf_5_2 find v(xc_5_2.q) at=2029.0n
+meas tran dq_5_2 max v(xc_5_2.q) from=1n to=2030.0n
+meas tran qf_5_3 find v(xc_5_3.q) at=2029.0n
+meas tran dq_5_3 max v(xc_5_3.q) from=1n to=2030.0n
+meas tran qf_6_0 find v(xc_6_0.q) at=2029.0n
+meas tran dq_6_0 max v(xc_6_0.q) from=1n to=2030.0n
+meas tran qf_6_1 find v(xc_6_1.q) at=2029.0n
+meas tran dq_6_1 min v(xc_6_1.q) from=1n to=2030.0n
+meas tran qf_6_2 find v(xc_6_2.q) at=2029.0n
+meas tran dq_6_2 max v(xc_6_2.q) from=1n to=2030.0n
+meas tran qf_6_3 find v(xc_6_3.q) at=2029.0n
+meas tran dq_6_3 min v(xc_6_3.q) from=1n to=2030.0n
+meas tran qf_7_0 find v(xc_7_0.q) at=2029.0n
+meas tran dq_7_0 min v(xc_7_0.q) from=1n to=2030.0n
+meas tran qf_7_1 find v(xc_7_1.q) at=2029.0n
+meas tran dq_7_1 max v(xc_7_1.q) from=1n to=2030.0n
+meas tran qf_7_2 find v(xc_7_2.q) at=2029.0n
+meas tran dq_7_2 min v(xc_7_2.q) from=1n to=2030.0n
+meas tran qf_7_3 find v(xc_7_3.q) at=2029.0n
+meas tran dq_7_3 max v(xc_7_3.q) from=1n to=2030.0n
+meas tran wmin_0 min v(wbl0) from=110.0n to=260.0n
+meas tran rb1_0 find v(rbl0) at=1124.0n
+meas tran rb2_0 find v(rbl0) at=2009.0n
+meas tran td1_0 trig v(prer) val=0.5 fall=1 targ v(rbl0) val=0.420 fall=1
+meas tran td2_0 trig v(prer) val=0.5 fall=1 targ v(rbl0) val=0.420 fall=1 td=1156.0n
+meas tran wmin_1 min v(wblb1) from=110.0n to=260.0n
+meas tran rb1_1 find v(rbl1) at=1124.0n
+meas tran rb2_1 find v(rbl1) at=2009.0n
+meas tran td1_1 trig v(prer) val=0.5 fall=1 targ v(rbl1) val=0.420 fall=1
+meas tran td2_1 trig v(prer) val=0.5 fall=1 targ v(rbl1) val=0.420 fall=1 td=1156.0n
+meas tran wmin_2 min v(wbl2) from=110.0n to=260.0n
+meas tran rb1_2 find v(rbl2) at=1124.0n
+meas tran rb2_2 find v(rbl2) at=2009.0n
+meas tran td1_2 trig v(prer) val=0.5 fall=1 targ v(rbl2) val=0.420 fall=1
+meas tran td2_2 trig v(prer) val=0.5 fall=1 targ v(rbl2) val=0.420 fall=1 td=1156.0n
+meas tran wmin_3 min v(wblb3) from=110.0n to=260.0n
+meas tran rb1_3 find v(rbl3) at=1124.0n
+meas tran rb2_3 find v(rbl3) at=2009.0n
+meas tran td1_3 trig v(prer) val=0.5 fall=1 targ v(rbl3) val=0.420 fall=1
+meas tran td2_3 trig v(prer) val=0.5 fall=1 targ v(rbl3) val=0.420 fall=1 td=1156.0n
+let pwr = -es#branch*v(vs)
+meas tran ewr integ pwr from=0 to=370.0n
+meas tran erd1 integ pwr from=370.0n to=1255.0n
+meas tran erd2 integ pwr from=1255.0n to=2030.0n
+echo RES qf_0_0 $&qf_0_0
+echo RES qf_0_1 $&qf_0_1
+echo RES qf_0_2 $&qf_0_2
+echo RES qf_0_3 $&qf_0_3
+echo RES qf_1_0 $&qf_1_0
+echo RES qf_1_1 $&qf_1_1
+echo RES qf_1_2 $&qf_1_2
+echo RES qf_1_3 $&qf_1_3
+echo RES qf_2_0 $&qf_2_0
+echo RES qf_2_1 $&qf_2_1
+echo RES qf_2_2 $&qf_2_2
+echo RES qf_2_3 $&qf_2_3
+echo RES qf_3_0 $&qf_3_0
+echo RES qf_3_1 $&qf_3_1
+echo RES qf_3_2 $&qf_3_2
+echo RES qf_3_3 $&qf_3_3
+echo RES qf_4_0 $&qf_4_0
+echo RES qf_4_1 $&qf_4_1
+echo RES qf_4_2 $&qf_4_2
+echo RES qf_4_3 $&qf_4_3
+echo RES qf_5_0 $&qf_5_0
+echo RES qf_5_1 $&qf_5_1
+echo RES qf_5_2 $&qf_5_2
+echo RES qf_5_3 $&qf_5_3
+echo RES qf_6_0 $&qf_6_0
+echo RES qf_6_1 $&qf_6_1
+echo RES qf_6_2 $&qf_6_2
+echo RES qf_6_3 $&qf_6_3
+echo RES qf_7_0 $&qf_7_0
+echo RES qf_7_1 $&qf_7_1
+echo RES qf_7_2 $&qf_7_2
+echo RES qf_7_3 $&qf_7_3
+echo RES qw_3_0 $&qw_3_0
+echo RES qw_3_1 $&qw_3_1
+echo RES qw_3_2 $&qw_3_2
+echo RES qw_3_3 $&qw_3_3
+echo RES dq_0_0 $&dq_0_0
+echo RES dq_0_1 $&dq_0_1
+echo RES dq_0_2 $&dq_0_2
+echo RES dq_0_3 $&dq_0_3
+echo RES dq_1_0 $&dq_1_0
+echo RES dq_1_1 $&dq_1_1
+echo RES dq_1_2 $&dq_1_2
+echo RES dq_1_3 $&dq_1_3
+echo RES dq_2_0 $&dq_2_0
+echo RES dq_2_1 $&dq_2_1
+echo RES dq_2_2 $&dq_2_2
+echo RES dq_2_3 $&dq_2_3
+echo RES dq_4_0 $&dq_4_0
+echo RES dq_4_1 $&dq_4_1
+echo RES dq_4_2 $&dq_4_2
+echo RES dq_4_3 $&dq_4_3
+echo RES dq_5_0 $&dq_5_0
+echo RES dq_5_1 $&dq_5_1
+echo RES dq_5_2 $&dq_5_2
+echo RES dq_5_3 $&dq_5_3
+echo RES dq_6_0 $&dq_6_0
+echo RES dq_6_1 $&dq_6_1
+echo RES dq_6_2 $&dq_6_2
+echo RES dq_6_3 $&dq_6_3
+echo RES dq_7_0 $&dq_7_0
+echo RES dq_7_1 $&dq_7_1
+echo RES dq_7_2 $&dq_7_2
+echo RES dq_7_3 $&dq_7_3
+echo RES wmin_0 $&wmin_0
+echo RES rb1_0 $&rb1_0
+echo RES rb2_0 $&rb2_0
+echo RES td1_0 $&td1_0
+echo RES td2_0 $&td2_0
+echo RES wmin_1 $&wmin_1
+echo RES rb1_1 $&rb1_1
+echo RES rb2_1 $&rb2_1
+echo RES td1_1 $&td1_1
+echo RES td2_1 $&td2_1
+echo RES wmin_2 $&wmin_2
+echo RES rb1_2 $&rb1_2
+echo RES rb2_2 $&rb2_2
+echo RES td1_2 $&td1_2
+echo RES td2_2 $&td2_2
+echo RES wmin_3 $&wmin_3
+echo RES rb1_3 $&rb1_3
+echo RES rb2_3 $&rb2_3
+echo RES td1_3 $&td1_3
+echo RES td2_3 $&td2_3
+echo RES ewr $&ewr
+echo RES erd1 $&erd1
+echo RES erd2 $&erd2
+.endc
+.end

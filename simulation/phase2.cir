@@ -1,0 +1,76 @@
+* =====================================================================
+* phase2.cir : compare 6T-min, 6T-iso-area and 8T core (sky130, ngspice)
+*   - hold and read VTCs  -> vtc_hold_<VDD>, vtc_read_<VDD>  (SNM via phase2_post.py)
+*   - DC write trip voltage (BL swept from VDD down through negative)
+* Run:  ngspice_con.exe phase2.cir
+* =====================================================================
+.lib "/home/sreena/.volare/volare/sky130/versions/0fe599b2.../sky130A/libs.tech/combined/sky130.lib.spice" tt
+.temp 27
+.options reltol=1e-4 gmin=1e-14
+
+.param L=0.15
+* paste the line printed by area_iso.py here:
+.param Wpd_i=1.06 Wax_i=0.70 Wpu_i=0.42
+
+* ---- one inverter plus its access device (for VTC / butterfly) ----
+.subckt vhalf qin qout wl bl vdd Wpd=0.84 Wax=0.55 Wpu=0.42
+XN qout qin 0   0   sky130_fd_pr__nfet_01v8 w={Wpd} l={L}
+XP qout qin vdd vdd sky130_fd_pr__pfet_01v8 w={Wpu} l={L}
+XA bl   wl  qout 0  sky130_fd_pr__nfet_01v8 w={Wax} l={L}
+.ends
+
+* ---- full 6T cell (for write test); also used as the 8T core ----
+.subckt cell6t Q QB WL BL BLB vdd vss Wpd=0.84 Wax=0.55 Wpu=0.42
+XM1 Q  QB vss vss sky130_fd_pr__nfet_01v8 w={Wpd} l={L}
+XM2 QB Q  vss vss sky130_fd_pr__nfet_01v8 w={Wpd} l={L}
+XM3 Q  QB vdd vdd sky130_fd_pr__pfet_01v8 w={Wpu} l={L}
+XM4 QB Q  vdd vdd sky130_fd_pr__pfet_01v8 w={Wpu} l={L}
+XM5 BL  WL Q  vss sky130_fd_pr__nfet_01v8 w={Wax} l={L}
+XM6 BLB WL QB vss sky130_fd_pr__nfet_01v8 w={Wax} l={L}
+.ends
+
+Vdd   vdd 0 DC 0.45
+Bbl   bl  0 V = v(vdd)
+Vwl6  wl6 0 DC 0
+Vin   vin 0 DC 0
+
+* ---- VTC instances: o_min, o_iso, o_8t (8T access gate tied to 0: read is decoupled) ----
+Xv1 vin o_min wl6 bl vdd vhalf Wpd=0.42  Wax=0.42  Wpu=0.42
+Xv2 vin o_iso wl6 bl vdd vhalf Wpd={Wpd_i} Wax={Wax_i} Wpu={Wpu_i}
+Xv3 vin o_8t  0   bl vdd vhalf Wpd=0.42  Wax=0.42  Wpu=0.42
+
+* ---- write instances (WL = VDD, BLB = VDD, BL swept; stored Q = 1) ----
+Bwlw  wlw 0 V = v(vdd)
+Vbls  bls 0 DC 0.45
+Xw1 qa qa_b wlw bls vdd vdd 0 cell6t Wpd=0.42  Wax=0.42  Wpu=0.42
+Xw2 qb qb_b wlw bls vdd vdd 0 cell6t Wpd={Wpd_i} Wax={Wax_i} Wpu={Wpu_i}
+Xw3 qc qc_b wlw bls vdd vdd 0 cell6t Wpd=0.42  Wax=0.42  Wpu=0.42
+.nodeset v(qa)=0.45 v(qb)=0.45 v(qc)=0.45 v(qa_b)=0 v(qb_b)=0 v(qc_b)=0
+
+.control
+set wr_singlescale
+foreach v 0.4 0.45 0.5 0.6
+  echo ===== VDD = $v V =====
+  alter Vdd = $v
+  let half = 0.5*$v
+
+
+  alter Vwl6 = 0
+  dc Vin 0 $v 0.005
+  wrdata vtc_hold_$v v(o_min) v(o_iso) v(o_8t)
+
+
+  alter Vwl6 = $v
+  dc Vin 0 $v 0.005
+  wrdata vtc_read_$v v(o_min) v(o_iso) v(o_8t)
+  alter Vwl6 = 0
+
+
+  dc Vbls $v -0.3 -0.005
+  echo write trip voltage (6T-min, 6T-iso, 8T); no line printed = no flip down to -0.3 V
+  meas dc wtrip_min when v(qa)=$&half fall=1
+  meas dc wtrip_iso when v(qb)=$&half fall=1
+  meas dc wtrip_8t  when v(qc)=$&half fall=1
+end
+.endc
+.end

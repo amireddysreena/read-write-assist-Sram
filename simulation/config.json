@@ -1,0 +1,9 @@
+{
+  "DESIGN_NAME": "trim_ctrl",
+  "VERILOG_FILES": "dir::trim_ctrl.v",
+  "CLOCK_PORT": "clk",
+  "CLOCK_PERIOD": 100,
+  "FP_SIZING": "absolute",
+  "DIE_AREA": [0, 0, 120, 120],
+  "PL_TARGET_DENSITY_PCT": 50
+}

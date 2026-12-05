@@ -1,0 +1,105 @@
+* phase3_comb.tmpl.cir : real 8T cell, NBL write (Q: 1 -> 0) then boosted read, 31 leakers on RBL
+* Filled in by run_comb.py. Same trim code drives the NBL bank and the RWL bank.
+.lib "@LIBPATH@" @CORNER@
+.temp @TEMP@
+.options reltol=1e-4 gmin=1e-14
+
+.param L=0.15
+.param Nrow=128 Cj=0.3e-15 Cwire=10e-15 Cu=6e-15
+.param Ncol=128 Cg=0.3e-15 Cwr=8e-15 Cur=2.5e-15
+.param Ncell=32 Cpc=0.36e-15 Cw=5e-15
+.func ramp(t,t0,tr) {min(max((t-t0)/tr,0),1)}
+
+.subckt rstack QB RWL RBL vss mult=1 Wr=0.42
+XR1 n1  QB  vss vss sky130_fd_pr__nfet_01v8_lvt w={Wr} l={L} m={mult}
+XR2 RBL RWL n1  vss sky130_fd_pr__nfet_01v8_lvt w={Wr} l={L} m={mult}
+.ends
+
+Vdd  vdd 0 DC @VDD@
+Es   vs 0 vdd 0 1
+Vb0  b0 0 DC 0
+Vb1  b1 0 DC 0
+Vb2  b2 0 DC 0
+
+* ---- 8T cell: 6T core + read stack on QB ----
+XM1 q  qb 0  0  sky130_fd_pr__nfet_01v8 w=0.42 l={L}
+XM2 qb q  0  0  sky130_fd_pr__nfet_01v8 w=0.42 l={L}
+XM3 q  qb vs vs sky130_fd_pr__pfet_01v8 w=0.42 l={L}
+XM4 qb q  vs vs sky130_fd_pr__pfet_01v8 w=0.42 l={L}
+XM5 wbl  wwl q  0 sky130_fd_pr__nfet_01v8 w=0.42 l={L}
+XM6 wblb wwl qb 0 sky130_fd_pr__nfet_01v8 w=0.42 l={L}
+XRS qb rwl rbl 0 rstack
+XRL vs 0 rbl 0 rstack m={Ncell-1}
+.nodeset v(q)=@VDD@ v(qb)=0
+Bwblb wblb 0 V = v(vdd)
+.model swm sw vt=0.5 vh=0.1 ron=10 roff=1e12
+
+* ---- write side: bitline, driver, NBL bank ----
+Cwbl wbl 0 {Nrow*Cj+Cwire}
+Vpw  prew 0 PWL(0 1 5n 1 5.1n 0)
+Sw   vs wbl prew 0 swm
+Bwen wen 0 V = v(vdd)*(ramp(time,10n,1n)-ramp(time,@TOFF@,1n))
+XDN  wbl wen 0 0 sky130_fd_pr__nfet_01v8_lvt w=10 l={L}
+Cc0 wbl bp0 {1*Cu}
+Cc1 wbl bp1 {2*Cu}
+Cc2 wbl bp2 {4*Cu}
+Bin0 in0 0 V = v(vdd)*v(b0)*(ramp(time,@TB@,1n)-ramp(time,@TREL@,1n))
+Bin1 in1 0 V = v(vdd)*v(b1)*(ramp(time,@TB@,1n)-ramp(time,@TREL@,1n))
+Bin2 in2 0 V = v(vdd)*v(b2)*(ramp(time,@TB@,1n)-ramp(time,@TREL@,1n))
+XPi0 bp0 in0 vs vs sky130_fd_pr__pfet_01v8 w=4 l={L}
+XNi0 bp0 in0 0 0 sky130_fd_pr__nfet_01v8_lvt w=2 l={L}
+XPi1 bp1 in1 vs vs sky130_fd_pr__pfet_01v8 w=8 l={L}
+XNi1 bp1 in1 0 0 sky130_fd_pr__nfet_01v8_lvt w=4 l={L}
+XPi2 bp2 in2 vs vs sky130_fd_pr__pfet_01v8 w=16 l={L}
+XNi2 bp2 in2 0 0 sky130_fd_pr__nfet_01v8_lvt w=8 l={L}
+Bwwl wwl 0 V = v(vdd)*(ramp(time,20n,1n)-ramp(time,@TWLOFF@,1n))
+
+* ---- read side: wordline driver, boost bank, read bitline ----
+Crwl rwl 0 {Ncol*Cg+Cwr}
+Bgn  gn 0 V = v(vdd)*(1-ramp(time,@TUP@,1n))
+Bgp  gp 0 V = v(vdd)*(1-ramp(time,@TUP@,1n)+ramp(time,@TOFF2@,1n))
+XDP  rwl gp vs vs sky130_fd_pr__pfet_01v8 w=20 l={L}
+XDR  rwl gn 0 0 sky130_fd_pr__nfet_01v8 w=2 l={L}
+Cb0 rwl bq0 {1*Cur}
+Cb1 rwl bq1 {2*Cur}
+Cb2 rwl bq2 {4*Cur}
+Bir0 ir0 0 V = v(vdd)*(1-v(b0)*(ramp(time,@TB2@,1n)-ramp(time,@TREL2@,1n)))
+Bir1 ir1 0 V = v(vdd)*(1-v(b1)*(ramp(time,@TB2@,1n)-ramp(time,@TREL2@,1n)))
+Bir2 ir2 0 V = v(vdd)*(1-v(b2)*(ramp(time,@TB2@,1n)-ramp(time,@TREL2@,1n)))
+XPr0 bq0 ir0 vs vs sky130_fd_pr__pfet_01v8 w=4 l={L}
+XNr0 bq0 ir0 0 0 sky130_fd_pr__nfet_01v8_lvt w=2 l={L}
+XPr1 bq1 ir1 vs vs sky130_fd_pr__pfet_01v8 w=8 l={L}
+XNr1 bq1 ir1 0 0 sky130_fd_pr__nfet_01v8_lvt w=4 l={L}
+XPr2 bq2 ir2 vs vs sky130_fd_pr__pfet_01v8 w=16 l={L}
+XNr2 bq2 ir2 0 0 sky130_fd_pr__nfet_01v8_lvt w=8 l={L}
+Cbl  rbl 0 {Ncell*Cpc+Cw}
+Vpr  prer 0 PWL(0 1 @TB2@ 1 @TBP2@ 0)
+Sr   vs rbl prer 0 swm
+
+.control
+foreach i2 0 1
+foreach i1 0 1
+foreach i0 0 1
+  alter Vb0 = $i0
+  alter Vb1 = $i1
+  alter Vb2 = $i2
+  let code = 4*$i2 + 2*$i1 + $i0
+  tran 0.5n @TSTOP@
+  meas tran q_w find v(q) at=@T0M1@
+  meas tran q_r find v(q) at=@TSTOPM1@
+  meas tran q_bump max v(q) from=@T0@ to=@TSTOP@
+  meas tran qb_min min v(qb) from=@T0@ to=@TSTOP@
+  meas tran wbl_min min v(wbl) from=@TB@ to=@TREL@
+  meas tran tread trig v(prer) val=0.5 fall=1 targ v(rbl) val=@THR@ fall=1
+  let pwr = -es#branch*v(vs)
+  meas tran ewr integ pwr from=0 to=@T0@
+  meas tran erd integ pwr from=@T0@ to=@TSTOP@
+  echo RES1 vdd=@VDD@ code=$&code q_w=$&q_w q_r=$&q_r
+  echo RES2 vdd=@VDD@ code=$&code q_bump=$&q_bump qb_min=$&qb_min
+  echo RES3 vdd=@VDD@ code=$&code wbl_min=$&wbl_min tread=$&tread
+  echo RES4 vdd=@VDD@ code=$&code ewr=$&ewr erd=$&erd
+end
+end
+end
+.endc
+.end

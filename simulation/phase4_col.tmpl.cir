@@ -1,0 +1,43 @@
+* phase4_col.tmpl.cir : read-bitline column height study (8T read port)
+* Filled in by run_col.py. N cells per read bitline. No boost: RWL goes to VDD.
+.lib "@LIBPATH@" @CORNER@
+.temp @TEMP@
+.options reltol=1e-4 gmin=1e-14
+
+.param L=0.15 Ncell=@N@ Cpc=0.36e-15 Cwpc=0.156e-15
+
+.subckt rstack QB RWL RBL vss mult=1 Wr=0.42
+XR1 n1  QB  vss vss sky130_fd_pr__nfet_01v8_lvt w={Wr} l={L} m={mult}
+XR2 RBL RWL n1  vss sky130_fd_pr__nfet_01v8_lvt w={Wr} l={L} m={mult}
+.ends
+
+Vdd  vdd 0 DC @VDD@
+
+* ---- DC part: bitlines held at VDD, measure currents ----
+* ra: selected cell storing 1 with RWL on (read current)
+* rb: selected cell storing 0 with RWL on, plus N-1 unselected cells storing 1 (worst-case leakage)
+Vra  ra 0 DC @VDD@
+Vrb  rb 0 DC @VDD@
+XA   vdd vdd ra 0 rstack
+XB1  0   vdd rb 0 rstack
+XB2  vdd 0   rb 0 rstack m={Ncell-1}
+
+* ---- transient part: read a stored 1 with N-1 leakers on the bitline ----
+Vrwl rwl 0 PWL(0 0 1n 0 2n @VDD@)
+Vpre pre 0 PWL(0 1 5n 1 5.1n 0)
+Sp   vdd rbl pre 0 swm
+.model swm sw vt=0.5 vh=0.1 ron=10 roff=1e12
+XS   vdd rwl rbl 0 rstack
+XL   vdd 0   rbl 0 rstack m={Ncell-1}
+Cbl  rbl 0 {Ncell*(Cpc+Cwpc)}
+
+.control
+op
+let iread = -vra#branch
+let ileak = -vrb#branch
+echo RES1 n=@N@ iread=$&iread ileak=$&ileak
+tran @TSTEP@ @TSTOP@ 0 @TSTEP@
+meas tran tread trig v(pre) val=0.5 fall=1 targ v(rbl) val=@THR@ fall=1
+echo RES2 n=@N@ tread=$&tread
+.endc
+.end

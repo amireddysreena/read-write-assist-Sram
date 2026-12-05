@@ -1,0 +1,19 @@
+* phase2_wt1.tmpl.cir : DC write trip, one cell per run (WL=VDD, Q=1, BL swept down)
+.lib "@LIB@" tt
+.temp @TEMP@
+.options reltol=1e-4 gmin=1e-14
+.param L=0.15
+Vdd  vdd 0 DC @VDD@
+Vbls bls 0 DC @VDD@
+XM1 q  qb 0   0   sky130_fd_pr__nfet_01v8 w=@WPD@ l={L}
+XM2 qb q  0   0   sky130_fd_pr__nfet_01v8 w=@WPD@ l={L}
+XM3 q  qb vdd vdd sky130_fd_pr__pfet_01v8 w=0.42 l=@LPU@
+XM4 qb q  vdd vdd sky130_fd_pr__pfet_01v8 w=0.42 l=@LPU@
+XM5 bls vdd q  0 sky130_fd_pr__nfet_01v8 w=@WAX@ l={L}
+XM6 vdd vdd qb 0 sky130_fd_pr__nfet_01v8 w=@WAX@ l={L}
+.nodeset v(q)=@VDD@ v(qb)=0
+.control
+dc Vbls @VDD@ -0.3 -0.001
+meas dc wtrip when v(q)=@HALF@ fall=1
+.endc
+.end

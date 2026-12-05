@@ -1,0 +1,61 @@
+* phase3_nbl.tmpl.cir : standalone negative-bitline (NBL) driver, dV vs trim code
+* Filled in by run_phase3.py (placeholders between @ signs). Do not run directly.
+.lib "@LIBPATH@" @CORNER@
+.temp @TEMP@
+.options reltol=1e-4 gmin=1e-14
+
+.param L=0.15
+.param Nrow=128 Cj=0.3e-15 Cwire=10e-15 Cu=6e-15
+.func ramp(t,t0,tr) {min(max((t-t0)/tr,0),1)}
+
+Vdd  vdd 0 DC @VDD@
+Ew   vddw 0 vdd 0 1
+Ebk  vddb 0 vdd 0 1
+Vb0  b0 0 DC 0
+Vb1  b1 0 DC 0
+Vb2  b2 0 DC 0
+
+* write bitline load, precharge switch, pull-down driver (gate turns off before the boost)
+Cwbl wbl 0 {Nrow*Cj+Cwire}
+Vpre pre 0 PWL(0 1 5n 1 5.1n 0)
+Sp   vddw wbl pre 0 swm
+.model swm sw vt=0.5 vh=0.1 ron=10 roff=1e12
+Bwen wen 0 V = v(vdd)*(ramp(time,10n,1n)-ramp(time,@TOFF@,1n))
+XDN  wbl wen 0 0 sky130_fd_pr__nfet_01v8_lvt w=10 l={L}
+
+* binary-weighted coupling caps 1x, 2x, 4x, bottom plates driven by inverters
+Cc0 wbl bp0 {1*Cu}
+Cc1 wbl bp1 {2*Cu}
+Cc2 wbl bp2 {4*Cu}
+Bin0 in0 0 V = v(vdd)*v(b0)*(ramp(time,@TB@,1n)-ramp(time,@TREL@,1n))
+Bin1 in1 0 V = v(vdd)*v(b1)*(ramp(time,@TB@,1n)-ramp(time,@TREL@,1n))
+Bin2 in2 0 V = v(vdd)*v(b2)*(ramp(time,@TB@,1n)-ramp(time,@TREL@,1n))
+XPi0 bp0 in0 vddb vddb sky130_fd_pr__pfet_01v8 w=4 l={L}
+XNi0 bp0 in0 0 0 sky130_fd_pr__nfet_01v8_lvt w=2 l={L}
+XPi1 bp1 in1 vddb vddb sky130_fd_pr__pfet_01v8 w=8 l={L}
+XNi1 bp1 in1 0 0 sky130_fd_pr__nfet_01v8_lvt w=4 l={L}
+XPi2 bp2 in2 vddb vddb sky130_fd_pr__pfet_01v8 w=16 l={L}
+XNi2 bp2 in2 0 0 sky130_fd_pr__nfet_01v8_lvt w=8 l={L}
+
+.control
+foreach i2 0 1
+foreach i1 0 1
+foreach i0 0 1
+  alter Vb0 = $i0
+  alter Vb1 = $i1
+  alter Vb2 = $i2
+  let code = 4*$i2 + 2*$i1 + $i0
+  tran 0.5n @TSTOP@
+  meas tran wbl_pre find v(wbl) at=@TBM1@
+  meas tran wbl_min min v(wbl) from=@TB@ to=@TREL@
+  let pw = -ebk#branch*v(vddb)
+  meas tran eboost integ pw from=@TOFF@ to=@TSTOP@
+  let dv = -1000*wbl_min
+  echo RES1 vdd=@VDD@ code=$&code wbl_pre=$&wbl_pre
+  echo RES2 vdd=@VDD@ code=$&code dv_mv=$&dv
+  echo RES3 vdd=@VDD@ code=$&code eboost=$&eboost
+end
+end
+end
+.endc
+.end

@@ -1,0 +1,81 @@
+* phase3_write.tmpl.cir : NBL driver + cells (6T-min = 8T write port, 6T-iso, replica)
+* Filled in by run_phase3.py. Do not run directly.
+.lib "@LIBPATH@" @CORNER@
+.temp @TEMP@
+.options reltol=1e-4 gmin=1e-14
+
+.param L=0.15
+.param Nrow=128 Cj=0.3e-15 Cwire=10e-15 Cu=6e-15
+.param Wpd_i=1.06 Wax_i=0.70 Wpu_i=0.42
+.param Wpu_r=0.63
+.func ramp(t,t0,tr) {min(max((t-t0)/tr,0),1)}
+
+.subckt cell6t Q QB WL BL BLB vdd vss Wpd=0.84 Wax=0.55 Wpu=0.42
+XM1 Q  QB vss vss sky130_fd_pr__nfet_01v8 w={Wpd} l={L}
+XM2 QB Q  vss vss sky130_fd_pr__nfet_01v8 w={Wpd} l={L}
+XM3 Q  QB vdd vdd sky130_fd_pr__pfet_01v8 w={Wpu} l={L}
+XM4 QB Q  vdd vdd sky130_fd_pr__pfet_01v8 w={Wpu} l={L}
+XM5 BL  WL Q  vss sky130_fd_pr__nfet_01v8 w={Wax} l={L}
+XM6 BLB WL QB vss sky130_fd_pr__nfet_01v8 w={Wax} l={L}
+.ends
+
+Vdd  vdd 0 DC @VDD@
+Ew   vddw 0 vdd 0 1
+Vb0  b0 0 DC 0
+Vb1  b1 0 DC 0
+Vb2  b2 0 DC 0
+
+* NBL driver (same as phase3_nbl)
+Cwbl wbl 0 {Nrow*Cj+Cwire}
+Vpre pre 0 PWL(0 1 5n 1 5.1n 0)
+Sp   vddw wbl pre 0 swm
+.model swm sw vt=0.5 vh=0.1 ron=10 roff=1e12
+Bwen wen 0 V = v(vdd)*(ramp(time,10n,1n)-ramp(time,@TOFF@,1n))
+XDN  wbl wen 0 0 sky130_fd_pr__nfet_01v8_lvt w=10 l={L}
+Cc0 wbl bp0 {1*Cu}
+Cc1 wbl bp1 {2*Cu}
+Cc2 wbl bp2 {4*Cu}
+Bin0 in0 0 V = v(vdd)*v(b0)*(ramp(time,@TB@,1n)-ramp(time,@TREL@,1n))
+Bin1 in1 0 V = v(vdd)*v(b1)*(ramp(time,@TB@,1n)-ramp(time,@TREL@,1n))
+Bin2 in2 0 V = v(vdd)*v(b2)*(ramp(time,@TB@,1n)-ramp(time,@TREL@,1n))
+XPi0 bp0 in0 vddw vddw sky130_fd_pr__pfet_01v8 w=4 l={L}
+XNi0 bp0 in0 0 0 sky130_fd_pr__nfet_01v8_lvt w=2 l={L}
+XPi1 bp1 in1 vddw vddw sky130_fd_pr__pfet_01v8 w=8 l={L}
+XNi1 bp1 in1 0 0 sky130_fd_pr__nfet_01v8_lvt w=4 l={L}
+XPi2 bp2 in2 vddw vddw sky130_fd_pr__pfet_01v8 w=16 l={L}
+XNi2 bp2 in2 0 0 sky130_fd_pr__nfet_01v8_lvt w=8 l={L}
+
+* write wordline: on at 20n, off shortly after the boost is released
+Bwwl wwl 0 V = v(vdd)*(ramp(time,20n,1n)-ramp(time,@TWLOFF@,1n))
+
+* cells on the shared write bitline, all storing Q=1; BLB held at VDD
+XA qa qa_b wwl wbl vddw vddw 0 cell6t Wpd=0.42 Wax=0.42 Wpu=0.42
+XB qb qb_b wwl wbl vddw vddw 0 cell6t Wpd={Wpd_i} Wax={Wax_i} Wpu={Wpu_i}
+XR qr qr_b wwl wbl vddw vddw 0 cell6t Wpd=0.42 Wax=0.42 Wpu={Wpu_r}
+.nodeset v(qa)=@VDD@ v(qb)=@VDD@ v(qr)=@VDD@ v(qa_b)=0 v(qb_b)=0 v(qr_b)=0
+
+.control
+foreach i2 0 1
+foreach i1 0 1
+foreach i0 0 1
+  alter Vb0 = $i0
+  alter Vb1 = $i1
+  alter Vb2 = $i2
+  let code = 4*$i2 + 2*$i1 + $i0
+  tran 0.5n @TSTOP@
+  meas tran qa_end find v(qa) at=@TSTOPM1@
+  meas tran qb_end find v(qb) at=@TSTOPM1@
+  meas tran qr_end find v(qr) at=@TSTOPM1@
+  meas tran wbl_min min v(wbl) from=@TB@ to=@TREL@
+  let vgs = v(wwl)-v(wbl)
+  meas tran vgs_max max vgs from=20n to=@TWLOFF@
+  let pw = -ew#branch*v(vddw)
+  meas tran ewr integ pw from=0 to=@TSTOP@
+  echo RES1 vdd=@VDD@ code=$&code qa=$&qa_end qb=$&qb_end qr=$&qr_end
+  echo RES2 vdd=@VDD@ code=$&code wbl_min=$&wbl_min vgs_max=$&vgs_max
+  echo RES3 vdd=@VDD@ code=$&code ewr=$&ewr
+end
+end
+end
+.endc
+.end

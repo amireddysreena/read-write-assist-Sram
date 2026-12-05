@@ -1,0 +1,125 @@
+* =====================================================================
+* sram_base.cir : base testbench for sub-0.5 V KV-cache SRAM study
+* sky130, ngspice.  Three tests in one deck:
+*   1) 6T hold / read VTC  (post-process with snm.py for SNM)
+*   2) 6T dynamic write with negative-bitline (NBL) sweep
+*   3) 8T read delay with RWL boost and 31 leaking cells on the RBL
+* Run:  ngspice sram_base.cir      (interactive, runs the .control block)
+* Change VDD in the 'set vddv' line below. Corner: change 'tt' in .lib.
+* =====================================================================
+
+* ---- PDK (edit the path to your open_pdks install) ----
+.lib /usr/local/share/pdk/sky130A/libs.tech/combined/sky130.lib.spice tt
+.temp 27
+.options reltol=1e-4 gmin=1e-14
+
+.param L=0.15
+.param Ncell=32 Cpc=0.5e-15 Cw=5e-15      * RBL: cells per LBL, cap per cell, wire cap (placeholders)
+
+* smooth ramp helper: 0 before t0, 1 after t0+tr
+.func ramp(t,t0,tr) {min(max((t-t0)/tr,0),1)}
+
+* ---------------------------------------------------------------------
+* Subcircuits
+* ---------------------------------------------------------------------
+* 6T cell. Defaults = iso-area 6T sizing; override for the 8T core.
+.subckt cell6t Q QB WL BL BLB vdd vss Wpd=0.84 Wax=0.55 Wpu=0.42
+XM1 Q  QB vss vss sky130_fd_pr__nfet_01v8 w={Wpd} l={L}
+XM2 QB Q  vss vss sky130_fd_pr__nfet_01v8 w={Wpd} l={L}
+XM3 Q  QB vdd vdd sky130_fd_pr__pfet_01v8 w={Wpu} l={L}
+XM4 QB Q  vdd vdd sky130_fd_pr__pfet_01v8 w={Wpu} l={L}
+XM5 BL  WL Q  vss sky130_fd_pr__nfet_01v8 w={Wax} l={L}
+XM6 BLB WL QB vss sky130_fd_pr__nfet_01v8 w={Wax} l={L}
+.ends
+
+* 8T read stack (2 series NMOS). If the LVT model is missing in your
+* install, replace nfet_01v8_lvt with nfet_01v8.
+.subckt rstack QB RWL RBL vss mult=1 Wr=0.42
+XR1 n1  QB  vss vss sky130_fd_pr__nfet_01v8_lvt w={Wr} l={L} m={mult}
+XR2 RBL RWL n1  vss sky130_fd_pr__nfet_01v8_lvt w={Wr} l={L} m={mult}
+.ends
+
+* ---------------------------------------------------------------------
+* Control sources (VDD reference and assist amplitudes)
+* ---------------------------------------------------------------------
+Vdd  vdd 0 DC 0.45          * reference supply, value set in .control
+Vdv  dvn 0 DC 0.10          * NBL amplitude (V), swept in .control
+Vdr  dvr 0 DC 0.06          * RWL boost amplitude (V)
+* separate supply followers so energy of each test is measured alone
+Ew vddw 0 vdd 0 1
+Er vddr 0 vdd 0 1
+
+* ---------------------------------------------------------------------
+* TEST 1: VTC of one 6T inverter (hold: WL=0, read: WL=VDD, BL=VDD)
+* ---------------------------------------------------------------------
+Vin   qin 0 DC 0
+Vwlh  wlh 0 DC 0
+Bbl   vbl 0 V = v(vdd)
+XVn   qout qin 0   0   sky130_fd_pr__nfet_01v8 w=0.84 l={L}
+XVp   qout qin vdd vdd sky130_fd_pr__pfet_01v8 w=0.42 l={L}
+XVa   vbl  wlh qout 0  sky130_fd_pr__nfet_01v8 w=0.55 l={L}
+
+* ---------------------------------------------------------------------
+* TEST 2: 6T dynamic write, stored Q=1, write 0 with NBL
+* WWL pulses 10n..510n; WBL: VDD -> 0 (20n), -dV (100n-110n), back to VDD (500n-510n)
+* ---------------------------------------------------------------------
+Bwwl  wwl   0 V = v(vdd)*(ramp(time,10n,1n) - ramp(time,510n,1n))
+Bwbl  wbl   0 V = v(vdd)*(1-ramp(time,10n,10n)) - v(dvn)*ramp(time,100n,10n) + (v(vdd)+v(dvn))*ramp(time,500n,10n)
+Bwblb wblb  0 V = v(vdd)
+XW    qw qwb wwl wbl wblb vddw 0 cell6t
+.nodeset v(qw)=0.45 v(qwb)=0
+
+* ---------------------------------------------------------------------
+* TEST 3: 8T read. Stored Q=0, QB=1 -> selected cell discharges RBL.
+* 31 unselected cells (QB=1, RWL=0) leak onto the same RBL (worst case).
+* ---------------------------------------------------------------------
+Bwl8   zero8 0 V = 0
+Bbl8   bl8   0 V = v(vdd)
+XC8    q8 qb8 zero8 bl8 bl8 vddr 0 cell6t Wpd=0.42 Wax=0.42 Wpu=0.42
+.nodeset v(q8)=0 v(qb8)=0.45
+Brwl   rwl 0 V = (v(vdd)+v(dvr))*ramp(time,50n,1n)
+XRS    qb8 rwl rbl 0 rstack mult=1
+XRL    vddr zero8 rbl 0 rstack mult={Ncell-1}      * leakers: QB tied high, RWL tied low
+Cbl    rbl 0 {Ncell*Cpc+Cw}
+Vpre   pre 0 PWL(0 1 20n 1 20.1n 0)
+S1     vddr rbl pre 0 swm
+.model swm sw vt=0.5 vh=0.1 ron=10 roff=1e12
+
+* =====================================================================
+.control
+set vddv = 0.45
+alter Vdd = $vddv
+let half = 0.5*$vddv
+let thr  = 0.7*$vddv
+
+* ---- TEST 1: hold and read VTCs -> files for snm.py ----
+alter Vwlh = 0
+dc Vin 0 $vddv 0.005
+wrdata vtc_hold.txt v(qout)
+alter Vwlh = $vddv
+dc Vin 0 $vddv 0.005
+wrdata vtc_read.txt v(qout)
+alter Vwlh = 0
+
+* ---- TEST 2: write ability vs NBL amplitude ----
+echo ---- 6T write test, VDD=$vddv  (Q should end near 0 if the write succeeded) ----
+foreach d 0 0.05 0.10 0.15 0.20
+  alter Vdv = $d
+  tran 0.2n 560n
+  meas tran vq_end find v(qw) at=550n
+  let pw = -ew#branch*v(vddw)
+  meas tran ewr integ pw from=0 to=560n
+  echo NBL=$d V   Q_final=$&vq_end V   E_window=$&ewr J
+end
+
+* ---- TEST 3: 8T read delay vs RWL boost ----
+echo ---- 8T read test, VDD=$vddv  (time from RWL rise to RBL = 0.7*VDD) ----
+foreach b 0 0.05 0.10
+  alter Vdr = $b
+  tran 1n 5u
+  meas tran tread trig v(rwl) val=$&half rise=1 targ v(rbl) val=$&thr fall=1
+  echo RWL boost=$b V   t_read=$&tread s
+end
+.endc
+
+.end
